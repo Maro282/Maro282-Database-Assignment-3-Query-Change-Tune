@@ -104,6 +104,20 @@ ROLLBACK TRANSACTION;
 SELECT NEXT VALUE FOR finance.InvoiceNumberSeq AS NumberAfterRollback;
 
 
+-- Task 4 — Next Summer's Timetable
+
+DECLARE @SourceTermId INT = 12;
+DECLARE @Summer2027TermId INT = 13;
+
+INSERT INTO delivery.Sections (CourseId, TermId, SectionCode, Capacity, Location, DeliveryMode, Status)
+SELECT CourseId, @Summer2027TermId, SectionCode, Capacity, Location, DeliveryMode, Status
+FROM delivery.Sections
+WHERE TermId = @SourceTermId;
+
+SELECT * FROM delivery.Sections WHERE TermId = @Summer2027TermId;
+
+
+
 
 
 
