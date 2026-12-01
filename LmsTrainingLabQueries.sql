@@ -74,12 +74,34 @@ VALUES ('TEACHING_AsSSISTANTS' , 'Teaching Assistants' , 'Supports professors, g
 
 
 
+-- Task 3 — Invoice Numbers
 
+-- 3.1
+CREATE SEQUENCE finance.InvoiceNumberSeq
+    AS BIGINT
+    START WITH 1
+    INCREMENT BY 1;
 
+-- 3.2 
+INSERT INTO finance.Invoices (InvoiceNumber , StudentId , TermId ,IssuedAtUtc, DueAtUtc , TotalAmount )
+VALUES (
+CONCAT('LAB-INV-',YEAR(SYSUTCDATETIME()), '-', FORMAT(NEXT VALUE FOR finance.InvoiceNumberSeq, '000000') ), 
+		1 ,
+		12 ,
+		SYSUTCDATETIME()
+		,
+		DATEADD(DAY , 30 , SYSUTCDATETIME()),
+		4500
+		)
 
+-- 3.3
+BEGIN TRANSACTION
 
+SELECT NEXT VALUE FOR finance.InvoiceNumberSeq As NumberTakenInsideTran
 
+ROLLBACK TRANSACTION;
 
+SELECT NEXT VALUE FOR finance.InvoiceNumberSeq AS NumberAfterRollback;
 
 
 
