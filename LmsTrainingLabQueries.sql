@@ -117,6 +117,276 @@ WHERE TermId = @SourceTermId;
 SELECT * FROM delivery.Sections WHERE TermId = @Summer2027TermId;
 
 
+-- Task 5 — Management Reports
+
+-- 5.1
+SELECT
+    Code,
+   Title,
+    CreditHours
+FROM academic.Courses
+ORDER BY CreditHours DESC, Title ASC;
+
+-- 5.2
+SELECT TOP (5) *
+FROM [identity].StudentProfiles
+ORDER BY NEWID();
+
+-- 5.3
+SELECT * 
+FROM [identity].[Users] 
+WHERE Email LIKE ' %'
+OR Email LIKE '% '
+
+-- 5.4
+SELECT *
+FROM [identity].Users
+WHERE Email <> LOWER(Email) COLLATE Latin1_General_CS_AS;
+
+
+-- 5.5
+SELECT *
+FROM [identity].Users
+WHERE Email IS NULL OR EMAIL NOT LIKE '_%@%._%'
+
+-- 5.6
+SELECT DISTINCT
+            SUBSTRING( Email, CHARINDEX('@', Email) + 1, LEN(Email)) AS EmailProvider
+FROM [identity].Users 
+WHERE CHARINDEX('@', Email) > 0
+  AND LEN(LTRIM(RTRIM(SUBSTRING(Email, CHARINDEX('@', Email) + 1, LEN(Email))))) > 0
+ORDER BY EmailProvider ASC;
+
+-- 5.7
+SELECT *
+FROM [identity].Users 
+ORDER BY
+    CASE WHEN LastLoginAtUtc IS NULL THEN 1 ELSE 0 END ASC,
+    LastLoginAtUtc DESC;
+
+
+-- 5.8
+SELECT *
+FROM finance.Payments
+WHERE PaidAtUtc >= '2026-10-01'
+  AND PaidAtUtc < '2026-11-01';
+
+
+-- 5.9
+SELECT
+    Id,
+    PaidAtUtc,
+    CAST(PaidAtUtc AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time' AS DATETIME2(0)) AS PaidAtCairo
+FROM finance.Payments 
+WHERE CAST(PaidAtUtc AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time' AS TIME) >= '00:00:00'
+  AND CAST(PaidAtUtc AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time' AS TIME) < '05:00:00'
+
+-- 5.10
+
+SELECT
+    SectionId,          
+    Topic,
+    SessionDate
+FROM attendance.AttendanceSessions
+WHERE DATENAME(WEEKDAY, SessionDate) = 'Friday';
+
+
+-- 5.11
+SELECT
+    Id,
+    PhoneNumber 
+FROM [identity].Users
+WHERE PhoneNumber IS NOT NULL
+  AND LEN(REPLACE(REPLACE(TRIM(PhoneNumber), ' ', ''), '-', '')) = 11
+  AND LEFT(REPLACE(REPLACE(TRIM(PhoneNumber), ' ', ''), '-', ''), 3) IN ('010', '011', '012', '015');
+
+-- 5.12
+SELECT
+    Id,
+    PhoneNumber AS OriginalPhone,
+    CASE
+        WHEN PhoneNumber IS NULL THEN NULL
+        WHEN LEN(TRIM(PhoneNumber)) <= 5 THEN TRIM(PhoneNumber)
+        ELSE LEFT(TRIM(PhoneNumber), 3)
+             + REPLICATE('*', LEN(TRIM(PhoneNumber)) - 5)
+             + RIGHT(TRIM(PhoneNumber), 2)
+    END AS MaskedPhoneNumber
+FROM [identity].Users 
+WHERE PhoneNumber IS NOT NULL;
+
+
+-- 5.13
+SELECT
+    Id,
+    InvoiceNumber,
+    TRY_CAST(
+        RIGHT(
+            InvoiceNumber,
+            CHARINDEX('-', REVERSE(InvoiceNumber)) - 1
+        ) AS INT
+    ) AS RealNumber
+FROM FINANCE.Invoices 
+WHERE InvoiceNumber LIKE '%-%'
+ORDER BY RealNumber ASC;
+
+
+-- 5.14
+SELECT
+    Id as LessonId,
+    CASE
+        WHEN EstimatedMinutes IS NULL OR EstimatedMinutes < 0 THEN 'Not set'
+        ELSE CONCAT(
+            EstimatedMinutes / 60,
+            ' h ',
+            EstimatedMinutes % 60,
+            ' min'
+        )
+    END AS LessonLength
+FROM content.Lessons;
+
+
+-- 5.15
+SELECT
+    Id as AnnouncementId, 
+    Title,
+    Body
+FROM communication.Announcements
+WHERE Title LIKE '%[0-9]%\%%' ESCAPE '\'
+   OR Body  LIKE '%[0-9]%\%%' ESCAPE '\';
+
+
+
+-- 5.16
+
+SELECT TOP (5) WITH TIES
+    Id AS InvoiceId,
+    InvoiceNumber,
+    TotalAmount,
+    IssuedAtUtc
+FROM finance.Invoices
+WHERE TotalAmount IS NOT NULL
+ORDER BY TotalAmount DESC;
+
+-- 5.17
+SELECT TOP (10) PERCENT
+    Id AS PaymentId,     
+    Amount,
+    PaidAtUtc
+FROM finance.Payments
+WHERE Amount IS NOT NULL
+ORDER BY Amount DESC, PaymentId ASC;
+
+
+
+-- 5.18
+SELECT *
+FROM delivery.Sections
+WHERE Location <> 'Hall A'
+   OR Location IS NULL;
+
+
+
+-- 5.19
+SELECT
+    Id AS InvoiceId,
+    TotalAmount,
+    PaidAmount,
+    (TotalAmount - PaidAmount) AS AmountOwed,
+    CASE
+        WHEN PaidAmount > 0 THEN 'Partially Paid'
+        ELSE 'Not Paid'
+    END AS PaymentStatus,
+    CASE
+        WHEN DueAtUtc < SYSUTCDATETIME() THEN 'Overdue'
+        ELSE 'Not Overdue'
+    END AS OverdueStatus,
+    CAST(
+        CASE
+            WHEN TotalAmount = 0 THEN 0.0
+            ELSE (PaidAmount * 100.0) / TotalAmount
+        END AS DECIMAL(5, 1)
+    ) AS PercentagePaid
+FROM finance.Invoices
+WHERE TotalAmount IS NOT NULL
+  AND PaidAmount IS NOT NULL
+  AND (TotalAmount - PaidAmount) > 0
+ORDER BY AmountOwed DESC, InvoiceId ASC;
+
+
+-- 5.20
+
+SELECT
+  *
+FROM [identity].Users
+ORDER BY CreatedAtUtc DESC, UserId DESC
+OFFSET 40 ROWS FETCH NEXT 20 ROWS ONLY;
+
+
+
+-- 5.21
+ -- We will use Keyset with index 
+DECLARE @LastSeenId BIGINT = 500000;
+
+SELECT TOP (50)
+    Id,
+    ActorUserId,
+    ActionCode,
+    OccurredAtUtc
+FROM operations.AuditLogs
+WHERE Id > @LastSeenId
+ORDER BY Id ASC;
+
+
+
+
+-- 5.22
+SELECT TOP (10)
+   Id AS PaymentId,
+    InvoiceId,
+    Amount,
+    PaidAtUtc
+FROM finance.Payments
+WHERE PaidAtUtc IS NOT NULL
+ORDER BY PaidAtUtc DESC, PaymentId DESC;
+
+
+-- 5.23
+SELECT TOP (10)
+    UPPER(TRIM(Title)) AS LessonTitle,
+    LEN(UPPER(TRIM(Title))) AS TitleLength,
+    CASE
+        WHEN MAX(EstimatedMinutes) IS NULL THEN 'Not set'
+        WHEN MAX(EstimatedMinutes) <= 15 THEN 'Quick'
+        WHEN MAX(EstimatedMinutes) <= 45 THEN 'Standard'
+        ELSE 'Long'
+    END AS LengthCategory
+FROM content.Lessons
+WHERE IsPublished = 1
+  AND Title IS NOT NULL
+  AND LEN(TRIM(Title)) > 40
+GROUP BY UPPER(TRIM(Title))
+ORDER BY TitleLength DESC, LessonTitle ASC;
+
+
+-- 5.24
+
+SELECT TOP (12)
+    FORMAT(DueAtUtc, 'yyyy-MM') AS DueMonth,
+    CurrencyCode,
+    CASE 
+    WHEN PaidAmount > 0 THEN 'Partially Paid' 
+    ELSE 'Not Paid'
+    END AS PaymentState,
+    COUNT(*) AS InvoiceCount,
+    SUM(TotalAmount - PaidAmount) AS TotalAmountOwed
+FROM finance.Invoices
+WHERE DueAtUtc < CAST(SYSUTCDATETIME() AS DATE)
+  AND PaidAmount < TotalAmount
+GROUP BY
+    FORMAT(DueAtUtc, 'yyyy-MM'),
+    CurrencyCode,
+    CASE WHEN PaidAmount > 0 THEN 'Partially Paid' ELSE 'Not Paid' END
+ORDER BY DueMonth DESC, CurrencyCode ASC, PaymentState ASC;
 
 
 
