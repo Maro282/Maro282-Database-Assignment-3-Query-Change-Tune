@@ -714,3 +714,124 @@ ORDER BY i.Remaining DESC;
 
 -- Step 4: Rollback all changes
 ROLLBACK TRANSACTION;
+
+
+
+-- Task 11 — End of Semester Changes
+
+-- 11.1
+UPDATE academic.Courses 
+SET PassingScore = 65 
+WHERE Code LIKE '%DSAI%'; 
+
+-- 11.2
+Select * from delivery.Enrollments  WHERE EnrollmentStatusId = 4 
+  AND FinalScore IS NOT NULL;
+
+UPDATE delivery.Enrollments
+SET FinalGrade = CASE
+    WHEN FinalScore >= 90 THEN 'A'
+    WHEN FinalScore >= 80 THEN 'B'
+    WHEN FinalScore >= 70 THEN 'C'
+    WHEN FinalScore >= 60 THEN 'D'
+    ELSE 'F'
+END
+WHERE EnrollmentStatusId = 4 
+  AND FinalScore IS NOT NULL;
+
+
+ -- 11.3
+DELETE FROM [identity].Roles 
+WHERE Id = 6;
+
+-- 11.4
+-- 1. Build the staging table 
+CREATE TABLE finance.PaymentStaging (
+    Id                BIGINT         NOT NULL,
+    InvoiceId         BIGINT         NOT NULL,
+    PaymentMethodId   TINYINT        NOT NULL,
+    Amount            DECIMAL(12, 2) NOT NULL,
+    CurrencyCode      CHAR(3)        NOT NULL,
+    ExternalReference NVARCHAR(200)  NULL,
+    PaidAtUtc         DATETIME2(0)   NULL,
+    CreatedByUserId   BIGINT         NOT NULL,
+    CreatedAtUtc      DATETIME2(0)   NOT NULL,
+    Kind              TINYINT        NOT NULL,
+    Status            TINYINT        NOT NULL
+);
+
+INSERT INTO finance.PaymentStaging (
+    Id,
+    InvoiceId,
+    PaymentMethodId,
+    Amount,
+    CurrencyCode,
+    ExternalReference,
+    PaidAtUtc,
+    CreatedByUserId,
+    CreatedAtUtc,
+    Kind,
+    Status
+)
+VALUES
+    (1, 101, 1, 500.00,  'EGP', N'EXT-001', CAST(SYSUTCDATETIME() AS DATETIME2(0)), 1, CAST(SYSUTCDATETIME() AS DATETIME2(0)), 1, 1),
+    (2, 102, 2, 1200.50, 'EGP', N'EXT-002', CAST(SYSUTCDATETIME() AS DATETIME2(0)), 1, CAST(SYSUTCDATETIME() AS DATETIME2(0)), 1, 1),
+    (3, 103, 1, 250.00,  'USD', NULL,      CAST(SYSUTCDATETIME() AS DATETIME2(0)), 1, CAST(SYSUTCDATETIME() AS DATETIME2(0)), 1, 1);
+
+    -- Only for checking 
+SELECT * FROM finance.PaymentStaging;
+
+-- Truncate 
+
+TRUNCATE TABLE finance.PaymentStaging;
+
+
+
+-- Task 12 — The Auditors Are Coming
+
+-- 12.1
+SELECT
+    Id AS AuditLogId,
+    EntitySchema,
+    EntityName,
+    EntityKey,
+    OccurredAtUtc,
+    CAST(OccurredAtUtc AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time' AS DATETIME2(0)) AS OccurredAtCairo,
+    ActorUserId,
+    ActionCode
+FROM operations.AuditLogs
+WHERE EntityName = 'Invoices'
+ORDER BY OccurredAtUtc DESC, Id DESC;
+
+-- 12.2
+-- Firstly create the table to archive data in it
+CREATE TABLE dbo.AnnouncementsArchive (
+        AnnouncementId BIGINT  NOT NULL,
+        Title          NVARCHAR(200) NOT NULL,
+        Body           NVARCHAR(MAX) NULL,
+        ExpiresAtUtc   DATETIME2(0)  NOT NULL,
+        CreatedAtUtc   DATETIME2(0)  NOT NULL,
+        ArchivedAtUtc  DATETIME2(0)  NOT NULL
+    );
+
+
+DECLARE @CutoffUtc   DATETIME2(0) = CAST(DATEADD(MONTH, -6, SYSUTCDATETIME()) AS DATETIME2(0));
+DECLARE @ArchivedAt  DATETIME2(0) = CAST(SYSUTCDATETIME() AS DATETIME2(0));
+
+DELETE FROM communication.Announcements
+OUTPUT
+    deleted.Id,
+    deleted.Title,
+    deleted.Body,
+    deleted.ExpiresAtUtc,
+    deleted.CreatedAtUtc,
+    @ArchivedAt AS ArchivedAtUtc
+INTO dbo.AnnouncementsArchive (
+    AnnouncementId,
+    Title,
+    Body,
+    ExpiresAtUtc,
+    CreatedAtUtc,
+    ArchivedAtUtc
+)
+WHERE ExpiresAtUtc < @CutoffUtc;
