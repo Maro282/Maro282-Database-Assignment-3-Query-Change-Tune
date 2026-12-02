@@ -411,3 +411,250 @@ ORDER BY Remaining DESC;
 
 SET STATISTICS IO OFF;
 SET STATISTICS TIME OFF;
+
+
+
+-- Task 7 — Make It Faster
+
+CREATE INDEX IX_Users_Email ON [identity].Users (Email) INCLUDE (FirstName, LastName);
+CREATE INDEX IX_Users_LastName ON [identity].Users (LastName) INCLUDE (FirstName, Email);
+CREATE INDEX IX_Users_CreatedAtUtc ON [identity].Users (CreatedAtUtc) INCLUDE (Email);
+CREATE INDEX IX_Payments_PaidAtUtc ON finance.Payments (PaidAtUtc) INCLUDE (InvoiceId, Amount);
+CREATE INDEX IX_Invoices_Number ON finance.Invoices (InvoiceNumber);
+
+
+
+-- 7.1 
+
+ -- Before 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT Id, Email
+FROM [identity].Users
+WHERE YEAR(CreatedAtUtc) = 2026
+AND MONTH(CreatedAtUtc) = 3;
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- After 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT Id, Email
+FROM [identity].Users
+WHERE CreatedAtUtc >= '2026-03-01'
+AND CreatedAtUtc < '2026-04-01';
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+
+-- 7.2 
+
+ -- Before 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT Id, InvoiceId, Amount
+FROM finance.Payments
+WHERE DATEDIFF(DAY, PaidAtUtc,
+SYSUTCDATETIME()) <= 30;
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- After 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT Id, InvoiceId, Amount
+FROM finance.Payments
+WHERE PaidAtUtc >= DATEADD(DAY, -30, @Now)
+AND PaidAtUtc <= @Now;
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+
+
+-- 7.3
+
+ -- Before 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT Id, FirstName, LastName
+FROM [identity].Users
+WHERE LEFT(LastName, 3) = N'Abd';
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- After 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT Id, FirstName, LastName
+FROM [identity].Users
+WHERE LastName LIKE N'Abd%';
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- 7.4
+
+ -- Before 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT *
+FROM operations.AuditLogs
+WHERE Id + 1 = 50001;
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- After 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT *
+FROM operations.AuditLogs
+WHERE Id = 50000;
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+
+
+-- 7.5
+ -- The solution is to make the index covering or includes the selected columns in the query
+ CREATE INDEX IX_Invoices_InvoiceNumber_Covering
+ON finance.Invoices (InvoiceNumber)
+INCLUDE (TotalAmount, PaidAmount);
+
+ -- Before 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT Id, TotalAmount, PaidAmount
+FROM finance.Invoices
+WHERE InvoiceNumber
+= N'LAB-INV-2026-000001';
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- After 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT Id, TotalAmount, PaidAmount
+FROM finance.Invoices
+WHERE InvoiceNumber
+= N'LAB-INV-2026-000001';
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+
+-- 7.6
+
+ -- Before 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+DECLARE @Email NVARCHAR(320) = N'...';
+SELECT Id, FirstName, LastName
+FROM [identity].Users
+WHERE UPPER(Email) = UPPER(@Email);
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- After  If the column uses Case-Insensitive Collation we can use this query instead
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+DECLARE @Email NVARCHAR(320) = N'...';
+
+SELECT Id, FirstName, LastName
+FROM [identity].Users
+WHERE Email = @Email;
+
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+
+
+-- 7.7
+
+ -- Before 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+DECLARE @LastName NVARCHAR(100) = N'Hassan';
+SELECT Id, FirstName, Email
+FROM [identity].Users
+WHERE (@LastName IS NULL
+OR LastName = @LastName);
+
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- After 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+DECLARE @LastName NVARCHAR(100) = N'Hassan';
+
+IF @LastName IS NULL
+BEGIN
+    SELECT Id, FirstName, Email
+    FROM [identity].Users;
+END
+ELSE
+BEGIN
+    SELECT Id, FirstName, Email
+    FROM [identity].Users
+    WHERE LastName = @LastName;
+END
+
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+
+
+-- 7.8
+
+ -- Before 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT Id, StudentId, FinalScore
+FROM delivery.Enrollments
+WHERE FinalScore * 2 = 180;
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- After 
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+
+SELECT Id, StudentId, FinalScore
+FROM delivery.Enrollments
+WHERE FinalScore = 90;
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+
+
+
