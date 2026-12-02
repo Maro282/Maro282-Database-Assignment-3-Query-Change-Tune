@@ -658,3 +658,59 @@ SET STATISTICS TIME OFF;
 
 
 
+-- 8 
+
+-- I HAVE USED QUERY FROM TASK 6 AS OBTAINED AN WORNING OF SPILL DATA AT THE SORTING OPERATION
+SET STATISTICS IO ON;
+SET STATISTICS TIME ON;
+
+SELECT TOP (15)
+i.InvoiceNumber,
+sp.StudentNumber,
+i.TotalAmount - i.PaidAmount AS Remaining,
+CASE WHEN i.DueAtUtc < DATEADD(DAY, -60, SYSUTCDATETIME()) THEN 'Urgent' ELSE 'Normal' END
+AS Urgency
+FROM finance.Invoices AS i
+INNER JOIN [identity].StudentProfiles AS sp ON sp.Id = i.StudentId
+WHERE i.PaidAmount < i.TotalAmount
+AND i.DueAtUtc < SYSUTCDATETIME()
+ORDER BY Remaining DESC;
+
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+-- THE SUGGESTED SOLUTION
+
+BEGIN TRANSACTION;
+
+-- Step 1: Add computed column
+ALTER TABLE finance.Invoices
+ADD Remaining AS (TotalAmount - PaidAmount) PERSISTED;
+
+
+-- Step 2: Create index
+CREATE INDEX IX_Invoices_Remaining
+ON finance.Invoices (Remaining DESC)
+INCLUDE (InvoiceNumber, StudentId, DueAtUtc);
+
+
+-- Step 3: Execute optimized query
+SELECT TOP (15)
+    i.InvoiceNumber,
+    sp.StudentNumber,
+    i.Remaining,
+    CASE
+        WHEN i.DueAtUtc < DATEADD(DAY, -60, SYSUTCDATETIME())
+            THEN 'Urgent'
+        ELSE 'Normal'
+    END AS Urgency
+FROM finance.Invoices i
+INNER JOIN [identity].StudentProfiles sp
+    ON sp.Id = i.StudentId
+WHERE i.Remaining > 0
+  AND i.DueAtUtc < SYSUTCDATETIME()
+ORDER BY i.Remaining DESC;
+
+
+-- Step 4: Rollback all changes
+ROLLBACK TRANSACTION;
